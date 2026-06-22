@@ -1,0 +1,55 @@
+import sqlite3
+import pytest
+from pathlib import Path
+
+
+@pytest.fixture
+def tmp_db(tmp_path, monkeypatch):
+    db_path = tmp_path / "test.db"
+    monkeypatch.setattr("db.database.DB_PATH", db_path)
+    return db_path
+
+
+def test_init_db_creates_all_tables(tmp_db):
+    from db.database import init_db, get_connection
+    init_db()
+    conn = get_connection()
+    tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+    expected = {
+        "files", "orders", "order_details", "products", "suppliers",
+        "customers", "shippers", "shipments", "bills_of_lading",
+        "email_index", "chat_threads"
+    }
+    assert expected.issubset(tables)
+    conn.close()
+
+
+@pytest.fixture
+def northwind_fixture(tmp_path):
+    orders_csv = tmp_path / "orders.csv"
+    orders_csv.write_text(
+        "OrderID,CustomerID,EmployeeID,OrderDate,RequiredDate,ShippedDate,"
+        "ShipVia,Freight,ShipName,ShipAddress,ShipCity,ShipRegion,ShipPostalCode,ShipCountry\n"
+        "10248,VINET,5,1996-07-04,1996-08-01,1996-07-16,3,32.38,Vins et alcools Chevalier,"
+        "59 rue de l Abbaye,Reims,,51100,France\n"
+    )
+    shippers_csv = tmp_path / "shippers.csv"
+    shippers_csv.write_text(
+        "ShipperID,CompanyName,Phone\n"
+        "3,Federal Shipping,(503) 555-9931\n"
+    )
+    return tmp_path
+
+
+def test_seed_orders(tmp_db, northwind_fixture, monkeypatch):
+    from db.database import init_db, get_connection
+    monkeypatch.setattr("db.seed.SPREADSHEETS_DIR", northwind_fixture)
+    init_db()
+    from db import seed
+    seed.seed_northwind()
+    conn = get_connection()
+    count = conn.execute("SELECT COUNT(*) FROM orders").fetchone()[0]
+    assert count == 1
+    row = conn.execute("SELECT customer_id FROM orders WHERE order_id = 10248").fetchone()
+    assert row["customer_id"] == "VINET"
+    conn.close()
