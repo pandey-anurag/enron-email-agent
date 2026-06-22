@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "freightflow": {
+      "command": "/Users/anuragpandey/labs/seekcurve/.venv/bin/python",
+      "args": ["-m", "mcp_server.server"],
+      "cwd": "/Users/anuragpandey/labs/seekcurve",
+      "env": {}
+    }
+  }
+}
