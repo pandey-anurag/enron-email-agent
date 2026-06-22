@@ -81,6 +81,36 @@ def test_indexer_indexes_files(tmp_db, tmp_path, monkeypatch):
     conn.close()
 
 
+def test_indexer_is_idempotent_for_email_indexes(tmp_db, tmp_path, monkeypatch):
+    from db.database import init_db, get_connection
+    init_db()
+    emails_dir = tmp_path / "emails"
+    emails_dir.mkdir()
+    email_path = emails_dir / "order.eml"
+    email_path.write_text(
+        "From: sender@example.com\n"
+        "To: logistics@example.com\n"
+        "Subject: Order 10248 update\n"
+        "Date: Mon, 01 Jan 2024 10:00:00 +0000\n"
+        "\n"
+        "Checking shipment status for order 10248.\n"
+    )
+    monkeypatch.setattr("db.indexer.DATA_DIR", tmp_path)
+    from db import indexer
+    indexer.index_all()
+    indexer.index_all()
+
+    conn = get_connection()
+    files = conn.execute("SELECT COUNT(*) FROM files WHERE path = ?", (str(email_path),)).fetchone()[0]
+    email_rows = conn.execute(
+        "SELECT COUNT(*) FROM email_index WHERE file_id = (SELECT id FROM files WHERE path = ?)",
+        (str(email_path),),
+    ).fetchone()[0]
+    assert files == 1
+    assert email_rows == 1
+    conn.close()
+
+
 def test_seed_orders(tmp_db, northwind_fixture, monkeypatch):
     from db.database import init_db, get_connection
     monkeypatch.setattr("db.seed.SPREADSHEETS_DIR", northwind_fixture)

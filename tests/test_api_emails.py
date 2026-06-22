@@ -1,8 +1,11 @@
 def test_list_emails(client):
     r = client.get("/emails")
     assert r.status_code == 200
-    assert isinstance(r.json(), list)
-    assert r.json()[0]["id"] == "em-001"
+    data = r.json()
+    assert isinstance(data, list)
+    assert data[0]["id"] == "em-001"
+    assert data[0]["recipients"] == ["logistics@ff.de"]
+    assert data[0]["referenced_order_ids"] == [10248]
 
 
 def test_read_email(client):

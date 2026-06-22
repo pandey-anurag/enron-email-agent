@@ -8,6 +8,14 @@ from db.database import get_connection
 router = APIRouter()
 
 
+def _loads_json_array(value: str | None) -> list:
+    try:
+        parsed = json.loads(value or "[]")
+    except json.JSONDecodeError:
+        return []
+    return parsed if isinstance(parsed, list) else []
+
+
 @router.get("")
 def list_emails(page: int = 1, limit: int = 50):
     conn = get_connection()
@@ -17,7 +25,13 @@ def list_emails(page: int = 1, limit: int = 50):
         (limit, (page - 1) * limit),
     ).fetchall()
     conn.close()
-    return [dict(r) for r in rows]
+    emails = []
+    for row in rows:
+        item = dict(row)
+        item["recipients"] = _loads_json_array(item.get("recipients"))
+        item["referenced_order_ids"] = _loads_json_array(item.get("referenced_order_ids"))
+        emails.append(item)
+    return emails
 
 
 @router.get("/search")
@@ -56,6 +70,6 @@ def read_email(email_id: str):
         "date": row["date"],
         "thread_id": row["thread_id"],
         "body": body,
-        "referenced_order_ids": json.loads(row["referenced_order_ids"] or "[]"),
-        "referenced_file_ids": json.loads(row["referenced_file_ids"] or "[]"),
+        "referenced_order_ids": _loads_json_array(row["referenced_order_ids"]),
+        "referenced_file_ids": _loads_json_array(row["referenced_file_ids"]),
     }

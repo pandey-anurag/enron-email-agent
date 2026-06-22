@@ -1,8 +1,10 @@
 def test_list_chats(client):
     r = client.get("/chats")
     assert r.status_code == 200
-    assert isinstance(r.json(), list)
-    assert r.json()[0]["id"] == "chat-001"
+    data = r.json()
+    assert isinstance(data, list)
+    assert data[0]["id"] == "chat-001"
+    assert data[0]["participants"] == ["customer@acme.com", "agent@ff.de"]
 
 
 def test_read_chat(client):

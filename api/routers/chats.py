@@ -8,6 +8,14 @@ from db.database import get_connection
 router = APIRouter()
 
 
+def _loads_json_array(value: str | None) -> list:
+    try:
+        parsed = json.loads(value or "[]")
+    except json.JSONDecodeError:
+        return []
+    return parsed if isinstance(parsed, list) else []
+
+
 @router.get("")
 def list_chats(page: int = 1, limit: int = 50):
     conn = get_connection()
@@ -16,7 +24,12 @@ def list_chats(page: int = 1, limit: int = 50):
         (limit, (page - 1) * limit),
     ).fetchall()
     conn.close()
-    return [dict(r) for r in rows]
+    chats = []
+    for row in rows:
+        item = dict(row)
+        item["participants"] = _loads_json_array(item.get("participants"))
+        chats.append(item)
+    return chats
 
 
 @router.get("/{chat_id}")
@@ -37,7 +50,7 @@ def read_chat(chat_id: str):
     return {
         "id": row["id"],
         "topic": row["topic"],
-        "participants": json.loads(row["participants"] or "[]"),
+        "participants": _loads_json_array(row["participants"]),
         "message_count": row["message_count"],
         "messages": messages,
     }

@@ -48,7 +48,8 @@ def index_file(path: Path) -> str | None:
         parsed_text = ""
 
     conn = get_connection()
-    file_id = str(uuid.uuid4())
+    existing = conn.execute("SELECT id FROM files WHERE path = ?", (str(path),)).fetchone()
+    file_id = existing["id"] if existing else str(uuid.uuid4())
     conn.execute(
         "INSERT OR REPLACE INTO files (id, name, type, path, size_bytes, parsed_text) VALUES (?,?,?,?,?,?)",
         (file_id, path.name, suffix.lstrip("."), str(path), path.stat().st_size, parsed_text),
@@ -59,6 +60,7 @@ def index_file(path: Path) -> str | None:
         try:
             e = email_parser.parse_email(str(path))
             order_ids = re.findall(r"#?(\d{4,6})", e.subject + " " + e.body)
+            conn.execute("DELETE FROM email_index WHERE file_id = ?", (file_id,))
             conn.execute(
                 "INSERT OR IGNORE INTO email_index VALUES (?,?,?,?,?,?,?,?,?)",
                 (
@@ -75,6 +77,7 @@ def index_file(path: Path) -> str | None:
         try:
             c = chat.parse_chat(str(path))
             dates = [m.get("timestamp", "") for m in c.messages if m.get("timestamp")]
+            conn.execute("DELETE FROM chat_threads WHERE file_id = ?", (file_id,))
             conn.execute(
                 "INSERT OR IGNORE INTO chat_threads VALUES (?,?,?,?,?,?,?)",
                 (
