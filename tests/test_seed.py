@@ -41,6 +41,22 @@ def northwind_fixture(tmp_path):
     return tmp_path
 
 
+def test_indexer_indexes_files(tmp_db, tmp_path, monkeypatch):
+    from db.database import init_db, get_connection
+    init_db()
+    docs = tmp_path / "documents"
+    docs.mkdir()
+    (docs / "test.txt").write_text("Hello freight world")
+    monkeypatch.setattr("db.indexer.DATA_DIR", tmp_path)
+    from db import indexer
+    indexer.index_all()
+    conn = get_connection()
+    row = conn.execute("SELECT * FROM files WHERE name = 'test.txt'").fetchone()
+    assert row is not None
+    assert row["type"] == "txt"
+    conn.close()
+
+
 def test_seed_orders(tmp_db, northwind_fixture, monkeypatch):
     from db.database import init_db, get_connection
     monkeypatch.setattr("db.seed.SPREADSHEETS_DIR", northwind_fixture)
