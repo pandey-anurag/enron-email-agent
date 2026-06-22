@@ -1,0 +1,7 @@
+data/
+metadata.db
+__pycache__/
+*.pyc
+.venv/
+*.egg-info/
+.env
