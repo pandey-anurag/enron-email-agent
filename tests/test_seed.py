@@ -41,6 +41,30 @@ def northwind_fixture(tmp_path):
     return tmp_path
 
 
+def test_email_generator_creates_eml_files(tmp_db, tmp_path, monkeypatch):
+    from db.database import init_db, get_connection
+    init_db()
+    conn = get_connection()
+    conn.execute(
+        "INSERT INTO orders VALUES (10248,'VINET',5,'2024-01-01','2024-02-01','2024-01-15',3,32.38,'Test','Addr','Paris','France')"
+    )
+    conn.execute("INSERT INTO shippers VALUES (3,'FastFreight','555-1234')")
+    conn.execute("INSERT INTO files VALUES ('f1','INV-001.pdf','pdf','data/documents/INV-001.pdf',NULL,1000,NULL,NULL)")
+    conn.commit()
+    conn.close()
+
+    output_dir = tmp_path / "emails"
+    monkeypatch.setattr("generators.emails.OUTPUT_DIR", output_dir)
+    from generators import emails
+    emails.generate(count=3)
+
+    eml_files = list(output_dir.glob("*.eml"))
+    assert len(eml_files) == 3
+    content = eml_files[0].read_text()
+    assert "Subject:" in content
+    assert "From:" in content
+
+
 def test_indexer_indexes_files(tmp_db, tmp_path, monkeypatch):
     from db.database import init_db, get_connection
     init_db()
