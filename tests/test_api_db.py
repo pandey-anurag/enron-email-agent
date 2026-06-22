@@ -4,6 +4,16 @@ def test_list_orders(client):
     assert r.json()[0]["order_id"] == 10248
 
 
+def test_dataset_summary(client):
+    r = client.get("/db/summary")
+    assert r.status_code == 200
+    data = r.json()
+    assert data["files"] == 1
+    assert data["orders"] == 1
+    assert data["shipments"] == 1
+    assert data["total_rows"] >= 4
+
+
 def test_get_order(client):
     r = client.get("/db/orders/10248")
     assert r.status_code == 200

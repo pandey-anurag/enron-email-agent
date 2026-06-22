@@ -12,6 +12,36 @@ def _rows(query: str, params: tuple = ()) -> list[dict]:
     return [dict(r) for r in rows]
 
 
+@router.get("/summary")
+def dataset_summary():
+    conn = get_connection()
+    summary = {
+        "files": conn.execute("SELECT COUNT(*) FROM files").fetchone()[0],
+        "file_types": conn.execute("SELECT COUNT(DISTINCT type) FROM files").fetchone()[0],
+        "emails": conn.execute("SELECT COUNT(*) FROM email_index").fetchone()[0],
+        "email_threads": conn.execute(
+            "SELECT COUNT(DISTINCT COALESCE(thread_id, id)) FROM email_index"
+        ).fetchone()[0],
+        "chats": conn.execute("SELECT COUNT(*) FROM chat_threads").fetchone()[0],
+        "orders": conn.execute("SELECT COUNT(*) FROM orders").fetchone()[0],
+        "shipments": conn.execute("SELECT COUNT(*) FROM shipments").fetchone()[0],
+        "shipment_delay_avg": conn.execute("SELECT COALESCE(AVG(delay_days), 0) FROM shipments").fetchone()[0],
+        "suppliers": conn.execute("SELECT COUNT(*) FROM suppliers").fetchone()[0],
+        "bills": conn.execute("SELECT COUNT(*) FROM bills_of_lading").fetchone()[0],
+    }
+    conn.close()
+    summary["total_rows"] = (
+        summary["files"]
+        + summary["emails"]
+        + summary["chats"]
+        + summary["orders"]
+        + summary["shipments"]
+        + summary["suppliers"]
+        + summary["bills"]
+    )
+    return summary
+
+
 @router.get("/orders")
 def list_orders(page: int = 1, limit: int = 50, customer: str = None):
     filters, params = [], []

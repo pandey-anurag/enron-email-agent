@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FreightFlow Data Lab</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <div class="app">
+      <aside class="sidebar" id="sidebar">
+        <div class="workspace">
+          <div class="mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <path d="M3 17 C7 17 9 7 13 7 S19 12 21 12" />
+              <circle cx="21" cy="12" r="1.8" />
+            </svg>
+          </div>
+          <div>
+            <div class="workspace-name">seekcurve</div>
+            <div class="workspace-sub">Agent data lab</div>
+          </div>
+        </div>
+
+        <nav class="nav" aria-label="Dataset navigation">
+          <div class="nav-label">Datasets</div>
+          <button class="nav-item active" data-view="files">
+            <span class="ic" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6" /></svg>
+            </span>
+            <span class="lbl">Files</span>
+            <span class="nav-badge" id="count-files">0</span>
+          </button>
+          <button class="nav-item" data-view="emails">
+            <span class="ic" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M4 4h16v16H4z" /><path d="m4 7 8 6 8-6" /></svg>
+            </span>
+            <span class="lbl">Emails</span>
+            <span class="nav-badge" id="count-emails">0</span>
+          </button>
+          <button class="nav-item" data-view="chats">
+            <span class="ic" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z" /></svg>
+            </span>
+            <span class="lbl">Chats</span>
+            <span class="nav-badge" id="count-chats">0</span>
+          </button>
+          <div class="nav-divider"></div>
+          <div class="nav-label">Structured</div>
+          <button class="nav-item" data-view="orders">
+            <span class="ic" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13" /><path d="M3 6h.01M3 12h.01M3 18h.01" /></svg>
+            </span>
+            <span class="lbl">Orders</span>
+            <span class="nav-badge q" id="count-orders">0</span>
+          </button>
+          <button class="nav-item" data-view="shipments">
+            <span class="ic" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M3 7h11v10H3z" /><path d="M14 10h4l3 3v4h-7z" /><circle cx="7" cy="19" r="2" /><circle cx="17" cy="19" r="2" /></svg>
+            </span>
+            <span class="lbl">Shipments</span>
+            <span class="nav-badge q" id="count-shipments">0</span>
+          </button>
+          <button class="nav-item" data-view="suppliers">
+            <span class="ic" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M3 21V8l9-5 9 5v13" /><path d="M9 21v-7h6v7" /></svg>
+            </span>
+            <span class="lbl">Suppliers</span>
+            <span class="nav-badge q" id="count-suppliers">0</span>
+          </button>
+          <button class="nav-item" data-view="bills">
+            <span class="ic" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M6 2h9l5 5v15H6z" /><path d="M14 2v6h6" /><path d="M9 13h8M9 17h6" /></svg>
+            </span>
+            <span class="lbl">Bills of lading</span>
+            <span class="nav-badge q" id="count-bills">0</span>
+          </button>
+        </nav>
+
+        <div class="sidebar-foot">
+          <div class="status-dot"></div>
+          <div>
+            <div class="foot-title">FastAPI live</div>
+            <div class="foot-sub">localhost:8000</div>
+          </div>
+        </div>
+      </aside>
+
+      <main class="main">
+        <header class="topbar">
+          <button class="iconbtn menu-btn" id="menuBtn" aria-label="Toggle navigation">
+            <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+          </button>
+          <div class="crumb">
+            <div class="crumb-label">FreightFlow</div>
+            <div class="crumb-title" id="viewTitle">Files</div>
+          </div>
+          <label class="search">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+            <input id="searchInput" type="search" placeholder="Search current dataset" />
+            <span class="kbd">/</span>
+          </label>
+          <div class="top-actions">
+            <a class="button secondary" href="/docs" target="_blank" rel="noreferrer">
+              <svg viewBox="0 0 24 24"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg>
+              API docs
+            </a>
+          </div>
+        </header>
+
+        <section class="canvas">
+          <div class="canvas-in">
+            <div class="page-head">
+              <div>
+                <div class="eyebrow">Indexed operational data</div>
+                <h1>Browse the agent-ready dataset</h1>
+                <p class="sub">Emails, documents, support chats, ERP orders, shipment records, suppliers, and bills of lading exposed by the same FastAPI service.</p>
+              </div>
+              <button class="button primary" id="refreshBtn">
+                <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36" /><path d="M21 3v7h-7" /></svg>
+                Refresh
+              </button>
+            </div>
+
+            <section class="kpis" aria-label="Dataset summary">
+              <article class="kpi">
+                <div class="kpi-top"><span>Total rows loaded</span><span class="trend">LIVE</span></div>
+                <strong id="totalRows">0</strong>
+                <p>Across API-backed datasets</p>
+              </article>
+              <article class="kpi">
+                <div class="kpi-top"><span>Document files</span><span class="trend muted">CACHE</span></div>
+                <strong id="fileTypes">0</strong>
+                <p>Unique indexed file types</p>
+              </article>
+              <article class="kpi">
+                <div class="kpi-top"><span>Email threads</span><span class="trend">LINKED</span></div>
+                <strong id="emailThreads">0</strong>
+                <p>Order-aware synthetic mail</p>
+              </article>
+              <article class="kpi">
+                <div class="kpi-top"><span>Shipment delay avg.</span><span class="trend muted">DAYS</span></div>
+                <strong id="delayAvg">0</strong>
+                <p>From loaded shipment rows</p>
+              </article>
+            </section>
+
+            <section class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2 id="tableTitle">Files</h2>
+                  <p id="tableSub">Indexed file metadata and parser cache status.</p>
+                </div>
+                <div class="filters" id="typeFilters"></div>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead id="tableHead"></thead>
+                  <tbody id="tableBody"></tbody>
+                </table>
+              </div>
+              <div class="empty" id="emptyState" hidden>
+                <div class="empty-icon">
+                  <svg viewBox="0 0 24 24"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z" /></svg>
+                </div>
+                <strong>No rows match</strong>
+                <span>Try another search or switch datasets.</span>
+              </div>
+            </section>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div class="sidebar-backdrop" id="sidebarBackdrop" hidden></div>
+    <aside class="drawer" id="drawer" aria-live="polite" hidden>
+      <div class="drawer-head">
+        <div>
+          <div class="drawer-kicker" id="drawerKicker">Record</div>
+          <h3 id="drawerTitle">Details</h3>
+        </div>
+        <button class="iconbtn" id="drawerClose" aria-label="Close details">
+          <svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12" /></svg>
+        </button>
+      </div>
+      <div class="drawer-body" id="drawerBody"></div>
+    </aside>
+
+    <script src="/static/app.js" defer></script>
+  </body>
+</html>
