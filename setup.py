@@ -19,7 +19,12 @@ def ensure_dirs():
         (DATA / d).mkdir(parents=True, exist_ok=True)
 
 
+KAGGLE = str(Path(sys.executable).parent / "kaggle")
+
+
 def run(cmd: list[str]):
+    if cmd[0] == "kaggle":
+        cmd = [KAGGLE] + cmd[1:]
     print(f"→ {' '.join(cmd)}")
     subprocess.run(cmd, check=True)
 
@@ -29,7 +34,7 @@ def download_northwind():
     print("\n[1/5] Downloading Northwind dataset (Kaggle)...")
     run([
         "kaggle", "datasets", "download",
-        "-d", "cleveranjosqlik/csv-northwind-database",
+        "-d", "matthuan/northwind-dataset",
         "--unzip", "-p", str(DATA / "spreadsheets"),
     ])
     print("✓ Northwind downloaded to data/spreadsheets/")
@@ -47,18 +52,14 @@ def download_dataco():
 
 
 def download_bitext():
-    """Bitext customer support chat logs."""
-    print("\n[3/5] Downloading Bitext support dataset (GitHub)...")
-    url = (
-        "https://raw.githubusercontent.com/bitext/"
-        "customer-support-llm-chatbot-training-dataset/main/"
-        "data/bitext-customer-support-llm-chatbot-training-dataset.csv"
-    )
-    r = httpx.get(url, follow_redirects=True, timeout=60)
-    r.raise_for_status()
-    out = DATA / "chats" / "bitext_support.csv"
-    out.write_bytes(r.content)
-    print(f"✓ Bitext downloaded to {out}")
+    """Bitext customer support chat logs (27K responses)."""
+    print("\n[3/5] Downloading Bitext support dataset (Kaggle)...")
+    run([
+        "kaggle", "datasets", "download",
+        "-d", "bitext/bitext-gen-ai-chatbot-customer-support-dataset",
+        "--unzip", "-p", str(DATA / "chats"),
+    ])
+    print(f"✓ Bitext downloaded to {DATA / 'chats'}")
 
 
 def prompt_midd():
