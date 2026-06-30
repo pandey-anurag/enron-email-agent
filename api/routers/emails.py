@@ -17,12 +17,14 @@ def _loads_json_array(value: str | None) -> list:
 
 
 @router.get("")
-def list_emails(page: int = 1, limit: int = 50):
+def list_emails(page: int = 1, limit: int = 50, partition: str = None):
     conn = get_connection()
+    where = "WHERE partition = ?" if partition else ""
+    params = ([partition] if partition else []) + [limit, (page - 1) * limit]
     rows = conn.execute(
-        "SELECT id,sender,recipients,subject,date,thread_id,referenced_order_ids "
-        "FROM email_index LIMIT ? OFFSET ?",
-        (limit, (page - 1) * limit),
+        f"SELECT id,sender,recipients,subject,date,thread_id,referenced_order_ids,partition "
+        f"FROM email_index {where} LIMIT ? OFFSET ?",
+        params,
     ).fetchall()
     conn.close()
     emails = []
@@ -35,13 +37,15 @@ def list_emails(page: int = 1, limit: int = 50):
 
 
 @router.get("/search")
-def search_emails(q: str = Query(..., min_length=1)):
+def search_emails(q: str = Query(..., min_length=1), partition: str = None):
     conn = get_connection()
+    part_clause = "AND ei.partition = ?" if partition else ""
+    params = [f"%{q}%", f"%{q}%", f"%{q}%"] + ([partition] if partition else [])
     rows = conn.execute(
-        "SELECT ei.id,ei.sender,ei.subject,ei.date FROM email_index ei "
-        "JOIN files f ON ei.file_id = f.id "
-        "WHERE ei.subject LIKE ? OR ei.sender LIKE ? OR f.parsed_text LIKE ?",
-        (f"%{q}%", f"%{q}%", f"%{q}%"),
+        f"SELECT ei.id,ei.sender,ei.subject,ei.date,ei.partition FROM email_index ei "
+        f"JOIN files f ON ei.file_id = f.id "
+        f"WHERE (ei.subject LIKE ? OR ei.sender LIKE ? OR f.parsed_text LIKE ?) {part_clause}",
+        params,
     ).fetchall()
     conn.close()
     return [dict(r) for r in rows]
@@ -72,4 +76,5 @@ def read_email(email_id: str):
         "body": body,
         "referenced_order_ids": _loads_json_array(row["referenced_order_ids"]),
         "referenced_file_ids": _loads_json_array(row["referenced_file_ids"]),
+        "partition": row["partition"],
     }

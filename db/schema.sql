@@ -21,7 +21,8 @@ CREATE TABLE IF NOT EXISTS orders (
     ship_name TEXT,
     ship_address TEXT,
     ship_city TEXT,
-    ship_country TEXT
+    ship_country TEXT,
+    partition TEXT NOT NULL DEFAULT 'observed'
 );
 
 CREATE TABLE IF NOT EXISTS order_details (
@@ -78,7 +79,8 @@ CREATE TABLE IF NOT EXISTS shipments (
     delivery_date TEXT,
     product_category TEXT,
     quantity INTEGER,
-    total_cost REAL
+    total_cost REAL,
+    partition TEXT NOT NULL DEFAULT 'observed'
 );
 
 CREATE TABLE IF NOT EXISTS bills_of_lading (
@@ -101,7 +103,8 @@ CREATE TABLE IF NOT EXISTS email_index (
     date TEXT,
     thread_id TEXT,
     referenced_order_ids TEXT,
-    referenced_file_ids TEXT
+    referenced_file_ids TEXT,
+    partition TEXT NOT NULL DEFAULT 'observed'
 );
 
 CREATE TABLE IF NOT EXISTS chat_threads (
@@ -113,3 +116,53 @@ CREATE TABLE IF NOT EXISTS chat_threads (
     start_date TEXT,
     end_date TEXT
 );
+
+-- Enron mail server tables
+CREATE TABLE IF NOT EXISTS mail_folders (
+    id TEXT PRIMARY KEY,
+    mailbox TEXT NOT NULL,       -- e.g. "jeff.skilling"
+    name TEXT NOT NULL,          -- e.g. "INBOX", "Sent Items"
+    full_path TEXT NOT NULL UNIQUE  -- e.g. "skilling-j/inbox"
+);
+
+CREATE TABLE IF NOT EXISTS mail_messages (
+    id TEXT PRIMARY KEY,
+    message_id TEXT,             -- RFC 2822 Message-ID header
+    folder_id TEXT NOT NULL REFERENCES mail_folders(id),
+    from_addr TEXT,
+    to_addrs TEXT,               -- JSON array of addresses
+    cc_addrs TEXT,               -- JSON array of addresses
+    subject TEXT,
+    date TEXT,
+    body TEXT,
+    is_read INTEGER NOT NULL DEFAULT 0,
+    thread_id TEXT               -- In-Reply-To or Message-ID for threading
+);
+
+-- FTS5 full-text index over subject, body, and sender
+CREATE VIRTUAL TABLE IF NOT EXISTS mail_messages_fts USING fts5(
+    subject, body, from_addr,
+    content=mail_messages,
+    content_rowid=rowid
+);
+
+-- Keep FTS5 in sync with mail_messages
+CREATE TRIGGER IF NOT EXISTS mail_messages_ai
+AFTER INSERT ON mail_messages BEGIN
+    INSERT INTO mail_messages_fts(rowid, subject, body, from_addr)
+    VALUES (new.rowid, new.subject, new.body, new.from_addr);
+END;
+
+CREATE TRIGGER IF NOT EXISTS mail_messages_ad
+AFTER DELETE ON mail_messages BEGIN
+    INSERT INTO mail_messages_fts(mail_messages_fts, rowid, subject, body, from_addr)
+    VALUES ('delete', old.rowid, old.subject, old.body, old.from_addr);
+END;
+
+CREATE TRIGGER IF NOT EXISTS mail_messages_au
+AFTER UPDATE ON mail_messages BEGIN
+    INSERT INTO mail_messages_fts(mail_messages_fts, rowid, subject, body, from_addr)
+    VALUES ('delete', old.rowid, old.subject, old.body, old.from_addr);
+    INSERT INTO mail_messages_fts(rowid, subject, body, from_addr)
+    VALUES (new.rowid, new.subject, new.body, new.from_addr);
+END;

@@ -19,12 +19,18 @@ def dataset_summary():
         "files": conn.execute("SELECT COUNT(*) FROM files").fetchone()[0],
         "file_types": conn.execute("SELECT COUNT(DISTINCT type) FROM files").fetchone()[0],
         "emails": conn.execute("SELECT COUNT(*) FROM email_index").fetchone()[0],
+        "emails_observed": conn.execute("SELECT COUNT(*) FROM email_index WHERE partition='observed'").fetchone()[0],
+        "emails_to_be_observed": conn.execute("SELECT COUNT(*) FROM email_index WHERE partition='to_be_observed'").fetchone()[0],
         "email_threads": conn.execute(
             "SELECT COUNT(DISTINCT COALESCE(thread_id, id)) FROM email_index"
         ).fetchone()[0],
         "chats": conn.execute("SELECT COUNT(*) FROM chat_threads").fetchone()[0],
         "orders": conn.execute("SELECT COUNT(*) FROM orders").fetchone()[0],
+        "orders_observed": conn.execute("SELECT COUNT(*) FROM orders WHERE partition='observed'").fetchone()[0],
+        "orders_to_be_observed": conn.execute("SELECT COUNT(*) FROM orders WHERE partition='to_be_observed'").fetchone()[0],
         "shipments": conn.execute("SELECT COUNT(*) FROM shipments").fetchone()[0],
+        "shipments_observed": conn.execute("SELECT COUNT(*) FROM shipments WHERE partition='observed'").fetchone()[0],
+        "shipments_to_be_observed": conn.execute("SELECT COUNT(*) FROM shipments WHERE partition='to_be_observed'").fetchone()[0],
         "shipment_delay_avg": conn.execute("SELECT COALESCE(AVG(delay_days), 0) FROM shipments").fetchone()[0],
         "suppliers": conn.execute("SELECT COUNT(*) FROM suppliers").fetchone()[0],
         "bills": conn.execute("SELECT COUNT(*) FROM bills_of_lading").fetchone()[0],
@@ -43,11 +49,14 @@ def dataset_summary():
 
 
 @router.get("/orders")
-def list_orders(page: int = 1, limit: int = 50, customer: str = None):
+def list_orders(page: int = 1, limit: int = 50, customer: str = None, partition: str = None):
     filters, params = [], []
     if customer:
         filters.append("customer_id LIKE ?")
         params.append(f"%{customer}%")
+    if partition:
+        filters.append("partition = ?")
+        params.append(partition)
     where = ("WHERE " + " AND ".join(filters)) if filters else ""
     params += [limit, (page - 1) * limit]
     return _rows(f"SELECT * FROM orders {where} LIMIT ? OFFSET ?", tuple(params))
@@ -64,7 +73,7 @@ def get_order(order_id: int):
 
 
 @router.get("/shipments")
-def list_shipments(page: int = 1, limit: int = 50, status: str = None, carrier: str = None):
+def list_shipments(page: int = 1, limit: int = 50, status: str = None, carrier: str = None, partition: str = None):
     filters, params = [], []
     if status:
         filters.append("status LIKE ?")
@@ -72,6 +81,9 @@ def list_shipments(page: int = 1, limit: int = 50, status: str = None, carrier: 
     if carrier:
         filters.append("carrier_name LIKE ?")
         params.append(f"%{carrier}%")
+    if partition:
+        filters.append("partition = ?")
+        params.append(partition)
     where = ("WHERE " + " AND ".join(filters)) if filters else ""
     params += [limit, (page - 1) * limit]
     return _rows(f"SELECT * FROM shipments {where} LIMIT ? OFFSET ?", tuple(params))

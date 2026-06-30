@@ -15,17 +15,17 @@ const views = {
   },
   emails: {
     title: "Emails",
-    subtitle: "Synthetic email threads linked to order IDs and operational files.",
-    endpoint: "/emails?limit=500",
-    columns: ["Subject", "Sender", "Orders", "Date"],
-    search: ["subject", "sender", "thread_id", "referenced_order_ids"],
+    subtitle: "Enron corpus — real email messages from the Enron investigation dataset.",
+    endpoint: "/mail/messages?limit=500",
+    columns: ["Subject", "From", "Folder", "Date"],
+    search: ["subject", "from_addr", "folder_name", "mailbox"],
     row: item => [
-      `<strong>${escapeHtml(item.subject || "(no subject)")}</strong><span class="mono">${escapeHtml(item.thread_id || "")}</span>`,
-      escapeHtml(item.sender || ""),
-      formatList(item.referenced_order_ids, "badge ink"),
+      `<strong>${escapeHtml(item.subject || "(no subject)")}</strong>${item.is_read ? "" : '<span class="badge ink">unread</span>'}`,
+      escapeHtml(item.from_addr || ""),
+      `<span class="mono">${escapeHtml(item.mailbox || "")} / ${escapeHtml(item.folder_name || "")}</span>`,
       escapeHtml(item.date || ""),
     ],
-    detail: item => loadEmailDetail(item),
+    detail: item => loadMailDetail(item),
   },
   chats: {
     title: "Chats",
@@ -309,6 +309,10 @@ async function loadFileDetail(item) {
 
 async function loadEmailDetail(item) {
   return fetchJson(`/emails/${encodeURIComponent(item.id)}`);
+}
+
+async function loadMailDetail(item) {
+  return fetchJson(`/mail/messages/${encodeURIComponent(item.id)}`);
 }
 
 async function loadChatDetail(item) {
