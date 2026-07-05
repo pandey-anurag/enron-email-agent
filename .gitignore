@@ -11,6 +11,10 @@ __pycache__/
 graph/
 lib/
 
+# Personal / internal
+claude_desktop_config.json
+docs/
+
 # Pytest / LangGraph cache
 .pytest_cache/
 .langgraph_api/

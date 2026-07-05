@@ -1,8 +1,0 @@
-{
-  "thread_id": "thread_001",
-  "topic": "delivery_issue",
-  "messages": [
-    {"sender": "customer@acme.com", "text": "Where is my order?", "timestamp": "2024-01-01T10:00:00"},
-    {"sender": "agent@freightflow.de", "text": "Let me check that for you.", "timestamp": "2024-01-01T10:05:00"}
-  ]
-}
