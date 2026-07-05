@@ -36,13 +36,23 @@ def _load():
         return
     with open(GRAPH_DIR / "graph.json") as f:
         _graph = nx.node_link_graph(json.load(f), edges="edges")
-    _index = faiss.read_index(str(GRAPH_DIR / "faiss.index"))
-    with open(GRAPH_DIR / "email_ids.json") as f:
-        _email_ids = json.load(f)
+    # Use v3 index (gemma-extracted + nomic search_document: prefix) when available
+    v3_index = GRAPH_DIR / "faiss_v3.index"
+    v3_ids = GRAPH_DIR / "email_ids_v3.json"
+    if v3_index.exists() and v3_ids.exists():
+        _index = faiss.read_index(str(v3_index))
+        with open(v3_ids) as f:
+            _email_ids = json.load(f)
+    else:
+        _index = faiss.read_index(str(GRAPH_DIR / "faiss.index"))
+        with open(GRAPH_DIR / "email_ids.json") as f:
+            _email_ids = json.load(f)
 
 
 def _embed(text: str) -> np.ndarray:
-    resp = ollama.embed(model="nomic-embed-text", input=text[:2048])
+    # search_query: prefix pairs with search_document: used during indexing
+    prefixed = f"search_query: {text}"[:2048]
+    resp = ollama.embed(model="nomic-embed-text", input=prefixed)
     vec = np.array(resp["embeddings"][0], dtype=np.float32).reshape(1, -1)
     faiss.normalize_L2(vec)
     return vec

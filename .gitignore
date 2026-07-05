@@ -6,3 +6,12 @@ __pycache__/
 *.egg-info/
 .env
 .DS_Store
+
+# Generated artifacts — rebuild locally with db/ scripts
+graph/
+lib/
+
+# Pytest / LangGraph cache
+.pytest_cache/
+.langgraph_api/
+.langgraph_cache/

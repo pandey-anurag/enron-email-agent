@@ -193,6 +193,36 @@ def search_messages_semantic(q: str = Query(..., min_length=1), limit: int = Que
     return [dict(r) for r in rows]
 
 
+@router.get("/messages/by-sender-date")
+def messages_by_sender_date(
+    from_addr: str = Query(..., description="Partial match on sender address"),
+    date_contains: str = Query(..., description="Substring to match in date field, e.g. '12 Jan 2001'"),
+    limit: int = Query(default=30, le=100),
+):
+    """Return emails from a sender on a given date using SQL metadata filter.
+    Bypasses vector search — useful for temporal queries where embedding similarity fails.
+    Returns full message bodies."""
+    conn = get_connection()
+    rows = conn.execute(
+        """
+        SELECT id, from_addr, to_addrs, cc_addrs, subject, date, body
+        FROM mail_messages
+        WHERE from_addr LIKE ? AND date LIKE ?
+        ORDER BY date
+        LIMIT ?
+        """,
+        (f"%{from_addr}%", f"%{date_contains}%", limit),
+    ).fetchall()
+    conn.close()
+    result = []
+    for r in rows:
+        item = dict(r)
+        item["to_addrs"] = _json_list(item.get("to_addrs"))
+        item["cc_addrs"] = _json_list(item.get("cc_addrs"))
+        result.append(item)
+    return result
+
+
 @router.get("/messages/{message_id}")
 def get_message(message_id: str):
     """Get full message content. Automatically marks the message as read."""
