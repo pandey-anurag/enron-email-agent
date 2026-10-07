@@ -44,14 +44,23 @@ WT=$WT
 LAB_PY=$LAB_PY
 SEEKCURVE_API=$SEEKCURVE_API"
 
-# caffeinate keeps the Mac awake for the run. The operator can use bash, but never push,
-# and can only write where OPERATOR.md allows; the check below enforces the night rules.
+# caffeinate keeps the Mac awake for the run. The operator reads untrusted email text from
+# eval results, so it gets no general shell: only the fixed wrapper scripts below, edits to
+# exactly the files OPERATOR.md allows, and no network tools. In -p mode anything not
+# allowed is denied. The check after the run enforces the night rules again.
+B="$LAB/bin"
 caffeinate -i claude -p "$PROMPT" \
   --model "${OPERATOR_MODEL:-claude-sonnet-5-5}" \
   --add-dir "$WT" \
-  --permission-mode acceptEdits \
-  --allowedTools "Bash" "Read" "Edit" "Write" "Grep" "Glob" \
-  --disallowedTools "Bash(git push:*)" "Bash(rm -rf:*)" "Bash(git reset --hard:*)" "WebFetch" "WebSearch" \
+  --allowedTools \
+    "Bash($B/eval_small.sh)" "Bash($B/referee.sh)" "Bash($B/keep.sh:*)" "Bash($B/revert.sh)" \
+    "Bash($B/diff.sh)" "Bash($B/notify.sh:*)" "Bash($B/queue_draft.sh:*)" "Bash(date:*)" \
+    "Read" "Grep" "Glob" \
+    "Edit(/$WT/agents/email_triage/agent.py)" \
+    "Edit(/$LAB/journal.md)" \
+    "Edit(/$LAB/summaries/**)" \
+    "Edit(/$LAB/content/drafts/**)" \
+  --disallowedTools "Read(/$LAB/.env)" "Read(/$REPO/.env)" "Read(~/.ssh/**)" "WebFetch" "WebSearch" \
   || fail "claude exited non-zero"
 
 if [ "$MODE" = night ]; then
