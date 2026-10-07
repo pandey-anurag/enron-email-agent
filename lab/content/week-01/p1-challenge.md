@@ -1,6 +1,6 @@
 I'm making an 8B model race a model 4x its size. Same laptop. No cloud.
 
-The test: 21 hard questions over 6,000 real Enron emails. Each answer needs facts from 2–3 different emails.
+The test: 15 hard questions over 6,000 real Enron emails. Each answer needs facts from 2–3 different emails.
 
 Day 0 scoreboard (share of required facts found):
 
@@ -11,7 +11,7 @@ Small model (8B), our harness: {{small_harness_baseline}}%
 
 {{baseline_takeaway}}
 
-Now the fun part. Every night, an agent edits the small model's harness — its prompts, its search, its steps — runs all 21 questions again, and keeps the change only if the score goes up.
+Now the fun part. Every night, an agent edits the small model's harness — its prompts, its search, its steps — runs all 15 questions again, and keeps the change only if the score goes up.
 
 It's been running for {{nights}} nights. Current best: {{small_harness_best}}%.
 

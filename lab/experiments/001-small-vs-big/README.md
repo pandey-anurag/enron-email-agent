@@ -17,7 +17,7 @@ regulated teams can run AI on hardware they already own.
 | naive | One vector search with the raw question, top-10 emails, one LLM call. What most "chat with your docs" demos do. |
 | harness | `agents/email_triage/agent.py`: plan → retrieve (FAISS + SQL date filter + thread expansion + mailbox dedup) → synthesize → extract |
 
-**Eval:** 21 multi-hop questions over the Enron corpus (`agents/eval/dataset_v2.py`).
+**Eval:** 15 multi-hop questions over the Enron corpus (`agents/eval/dataset_v2.py`).
 Score = share of required key facts present in the answer (substring match, no LLM judge).
 Runner: `lab/runner.py`. Results: `lab/results/index.jsonl`.
 
@@ -37,4 +37,4 @@ Runner: `lab/runner.py`. Results: `lab/results/index.jsonl`.
 - It may never edit `lab/runner.py`, `agents/eval/`, `lab/results/`, or `lab/bin/guard.sh`.
 - No question-specific text: no names, phrases or facts from the eval may appear in a prompt.
   `lab/bin/guard.sh` rejects any change whose diff contains a key fact.
-- A change is kept only if the full 21-question score is strictly higher than the best so far.
+- A change is kept only if the full 15-question score is strictly higher than the best so far.

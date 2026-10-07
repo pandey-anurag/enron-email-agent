@@ -10,7 +10,7 @@ The change that helped most:
 The one that surprised me:
 {{surprise}}
 
-How it works: every night an agent reads which questions the 8B model got wrong and why, writes one hypothesis, edits the code, re-runs all 21 questions, and keeps the change only if the score rises. A separate referee script rejects any change that sneaks the answers into the prompt.
+How it works: every night an agent reads which questions the 8B model got wrong and why, writes one hypothesis, edits the code, re-runs all 15 questions, and keeps the change only if the score rises. A separate referee script rejects any change that sneaks the answers into the prompt.
 
 It can only touch one file. It can't edit the test. It can't post anything without me.
 
