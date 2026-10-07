@@ -10,6 +10,7 @@ Pipeline:
 import asyncio
 import hashlib
 import json
+import os
 
 import httpx
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
@@ -19,7 +20,7 @@ from shared.llm import get_llm
 
 _llm = get_llm()
 
-API_BASE = "http://localhost:8000"
+API_BASE = os.getenv("SEEKCURVE_API", "http://localhost:8000")
 
 
 async def _api(path: str, params: dict = None) -> list | dict:
