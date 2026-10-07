@@ -1,0 +1,20 @@
+(version 1)
+; Sandbox for running operator-edited harness code (lab/bin/eval_small.sh).
+; Params: LAB, REPO, WT, HOME. Network: only Ollama and the seekcurve API on localhost.
+(allow default)
+(deny network-outbound)
+(allow network-outbound (remote ip "localhost:11434") (remote ip "localhost:8010"))
+(deny file-write*)
+(allow file-write*
+  (subpath (string-append (param "LAB") "/results"))
+  (subpath "/private/tmp") (subpath "/private/var/folders")
+  (literal "/dev/null") (literal "/dev/tty"))
+(deny file-read*
+  (subpath (string-append (param "HOME") "/.ssh"))
+  (subpath (string-append (param "HOME") "/.aws"))
+  (subpath (string-append (param "HOME") "/.config"))
+  (subpath (string-append (param "HOME") "/Library/Keychains"))
+  (subpath (string-append (param "HOME") "/Projects"))
+  (literal (string-append (param "LAB") "/.env"))
+  (literal (string-append (param "REPO") "/.env"))
+  (literal (string-append (param "WT") "/.env")))
