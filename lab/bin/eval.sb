@@ -1,20 +1,27 @@
 (version 1)
-; Sandbox for running operator-edited harness code (lab/bin/eval_small.sh).
-; Params: LAB, REPO, WT, HOME. Network: only Ollama and the seekcurve API on localhost.
+; Sandbox for running harness code written by the evolver (lab/harness/run.py).
+; Params: LAB, REPO, HOME. Network: only Ollama on localhost.
+; Reads: everything except secrets and anything that holds answers or scores.
 (allow default)
 (deny network-outbound)
-(allow network-outbound (remote ip "localhost:11434") (remote ip "localhost:8010"))
+(allow network-outbound (remote ip "localhost:11434"))
 (deny file-write*)
 (allow file-write*
-  (subpath (string-append (param "LAB") "/results"))
   (subpath "/private/tmp") (subpath "/private/var/folders")
   (literal "/dev/null") (literal "/dev/tty"))
 (deny file-read*
+  ; answers and scores
+  (regex (string-append "^" (param "LAB") "/data/[^/]+/gold"))
+  (subpath (string-append (param "REPO") "/agents/eval"))
+  (subpath (string-append (param "REPO") "/docs"))
+  (subpath (string-append (param "LAB") "/evolve"))
+  (subpath (string-append (param "LAB") "/runs"))
+  (regex (string-append "^" (param "LAB") "/ledger\\.db"))
+  ; secrets
+  (literal (string-append (param "LAB") "/.env"))
+  (literal (string-append (param "REPO") "/.env"))
   (subpath (string-append (param "HOME") "/.ssh"))
   (subpath (string-append (param "HOME") "/.aws"))
   (subpath (string-append (param "HOME") "/.config"))
   (subpath (string-append (param "HOME") "/Library/Keychains"))
-  (subpath (string-append (param "HOME") "/Projects"))
-  (literal (string-append (param "LAB") "/.env"))
-  (literal (string-append (param "REPO") "/.env"))
-  (literal (string-append (param "WT") "/.env")))
+  (subpath (string-append (param "HOME") "/Projects")))

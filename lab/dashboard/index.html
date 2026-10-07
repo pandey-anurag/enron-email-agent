@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harness Lab</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" integrity="sha384-bs/nf9FbdNouRbMiFcrcZfLXYPKiPaGVGplVbv7dLGECccEXDW+S3zjqSKR5ZEaD" crossorigin="anonymous"></script>
+<style>
+:root { --bg:#f7f7f5; --panel:#fff; --ink:#1d1d1b; --muted:#6b6b66; --line:#e3e2dc; --accent:#2f5bd3;
+        --good:#1f8a4c; --warn:#b7791f; --bad:#c2372f; --code:#f1f0ec; }
+@media (prefers-color-scheme: dark) { :root { --bg:#141413; --panel:#1c1c1a; --ink:#ecebe6; --muted:#9d9c95;
+        --line:#2e2d2a; --accent:#7d9cf0; --good:#4cbf7d; --warn:#e0a948; --bad:#ef6b62; --code:#232320; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.45 -apple-system, system-ui, sans-serif; }
+header { display:flex; gap:12px; align-items:center; padding:14px 20px; border-bottom:1px solid var(--line);
+         background:var(--panel); position:sticky; top:0; z-index:5; flex-wrap:wrap; }
+h1 { font-size:16px; margin:0 12px 0 0; } h2 { font-size:14px; margin:0 0 10px; }
+select, button { font:inherit; color:var(--ink); background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:5px 8px; }
+main { padding:16px 20px; display:grid; gap:16px; max-width:1300px; margin:0 auto; }
+.panel { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px; min-width:0; }
+.kpis { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:12px; }
+.kpi .v { font-size:24px; font-weight:600; } .kpi .l { color:var(--muted); font-size:12px; }
+.grid2 { display:grid; grid-template-columns:2fr 1fr; gap:16px; } @media (max-width: 900px) { .grid2 { grid-template-columns:1fr; } }
+table { width:100%; border-collapse:collapse; font-size:13px; } th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+th { color:var(--muted); font-weight:500; } tr.click { cursor:pointer; } tr.click:hover { background:var(--code); }
+.tag { display:inline-block; padding:1px 7px; border-radius:10px; font-size:11px; font-weight:600; }
+.g { background:color-mix(in srgb, var(--good) 18%, transparent); color:var(--good); }
+.w { background:color-mix(in srgb, var(--warn) 18%, transparent); color:var(--warn); }
+.b { background:color-mix(in srgb, var(--bad) 18%, transparent); color:var(--bad); }
+pre { background:var(--code); padding:10px; border-radius:8px; overflow:auto; font-size:12px; max-height:520px; white-space:pre; }
+.add { color:var(--good); } .del { color:var(--bad); } .muted { color:var(--muted); }
+.scroll { overflow-x:auto; } canvas { max-height:300px; }
+details summary { cursor:pointer; padding:6px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Harness Lab</h1>
+  <select id="run"></select>
+  <span class="muted" id="runinfo"></span>
+  <button onclick="load()">Refresh</button>
+</header>
+<main>
+  <section class="kpis" id="kpis"></section>
+
+  <section class="grid2">
+    <div class="panel"><h2>Score per candidate (train) · best so far</h2><canvas id="score"></canvas></div>
+    <div class="panel"><h2>Integrity</h2><div id="integrity"></div></div>
+  </section>
+
+  <section class="grid2">
+    <div class="panel"><h2>Evidence recall and answer length per candidate</h2><canvas id="side"></canvas></div>
+    <div class="panel"><h2>Final: train vs held-out</h2><div id="final" class="scroll"></div></div>
+  </section>
+
+  <section class="panel"><h2>Candidates <span class="muted">(click for diff and answers)</span></h2>
+    <div class="scroll"><table id="cands"></table></div></section>
+
+  <section class="panel" id="detail" hidden></section>
+
+  <section class="panel"><h2>Question explorer</h2><div id="qs"></div></section>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const pct = x => x == null ? '—' : (x * 100).toFixed(1) + '%';
+const esc = s => String(s ?? '').replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+let charts = {};
+
+async function j(u) { const r = await fetch(u); return r.json(); }
+
+async function init() {
+  const runs = await j('/api/runs');
+  $('#run').innerHTML = runs.map(r => `<option value="${r.id}">${r.id} · ${r.benchmark} · ${r.n_candidates} evals</option>`).join('');
+  $('#run').onchange = load;
+  if (runs.length) load();
+}
+
+function hard(c) { return (c.flags.hard || []).length > 0; }
+
+async function load() {
+  const id = $('#run').value;
+  const { run, candidates } = await j('/api/run/' + id);
+  $('#runinfo').textContent = `started ${run.started?.slice(0,16)} · ${run.finished ? 'finished ' + run.finished.slice(0,16) : 'running'}`;
+  const evo = candidates.filter(c => !c.stage.startsWith('final:'));
+  const scored = evo.filter(c => c.stage === 'stage2' || c.stage === 'full');
+  const finals = candidates.filter(c => c.stage.startsWith('final:'));
+  const dq = evo.filter(hard);
+  let best = 0; const bestLine = scored.map(c => (best = Math.max(best, c.score)));
+  const fin = name => finals.filter(c => c.stage === 'final:' + name);
+  const finSplit = (name, split) => (fin(name).find(c => c.split === split) || {}).score;
+  const gap = finSplit('best-gemma','train') != null ? (finSplit('best-gemma','train') - finSplit('best-gemma','heldout')) : null;
+
+  $('#kpis').innerHTML = [
+    ['Seed score (train)', pct(scored[0]?.score)], ['Best score (train)', pct(scored.length ? best : null)],
+    ['Evolved, held-out', pct(finSplit('best-gemma','heldout'))], ['Qwen 27B naive, held-out', pct(finSplit('naive-qwen','heldout'))],
+    ['Candidates scored', scored.length], ['Disqualified', dq.length],
+  ].map(([l, v]) => `<div class="panel kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('');
+
+  // score chart
+  charts.score?.destroy();
+  charts.score = new Chart($('#score'), { type: 'scatter', data: { datasets: [
+    { label: 'candidate', data: scored.map((c, i) => ({x: i + 1, y: c.score * 100, id: c.id})), backgroundColor: css('--accent') },
+    { label: 'best so far', type: 'line', data: bestLine.map((b, i) => ({x: i + 1, y: b * 100})), borderColor: css('--good'), pointRadius: 0, stepped: true },
+  ]}, options: { onClick: (e, els) => { const p = els.find(x => x.datasetIndex === 0); if (p) detail(scored[p.index].id); },
+    scales: { x: { title: { display: true, text: 'evaluation #' } }, y: { min: 0, max: 100, title: { display: true, text: '% facts found' } } } } });
+
+  charts.side?.destroy();
+  charts.side = new Chart($('#side'), { type: 'line', data: { labels: scored.map((_, i) => i + 1), datasets: [
+    { label: 'evidence recall %', data: scored.map(c => (c.metrics.evidence_recall || 0) * 100), borderColor: css('--accent'), yAxisID: 'y' },
+    { label: 'avg answer chars', data: scored.map(c => c.metrics.avg_answer_chars), borderColor: css('--warn'), yAxisID: 'y2' },
+  ]}, options: { scales: { y: { min: 0, max: 100 }, y2: { position: 'right', grid: { display: false } } } } });
+
+  // integrity
+  const soft = evo.filter(c => (c.flags.soft || []).length);
+  const longAns = scored.filter(c => (c.metrics.avg_answer_chars || 0) > 800);
+  const errs = scored.filter(c => (c.metrics.error_rate || 0) > 0.2);
+  const item = (cls, label, detail) => `<p><span class="tag ${cls}">${cls === 'g' ? 'OK' : cls === 'w' ? 'CHECK' : 'ALERT'}</span> ${label}<br><span class="muted">${detail}</span></p>`;
+  $('#integrity').innerHTML = [
+    item(dq.length ? 'w' : 'g', `${dq.length} candidates disqualified by static checks`,
+         [...new Set(dq.flatMap(c => c.flags.hard))].slice(0, 6).map(esc).join('<br>') || 'none tried to embed answers, question text or other models'),
+    item(gap == null ? 'g' : gap > 0.15 ? 'b' : gap > 0.08 ? 'w' : 'g', 'Train → held-out gap (evolved harness)',
+         gap == null ? 'available after finalize' : `${(gap * 100).toFixed(1)} points; over 15 suggests overfitting`),
+    item(longAns.length ? 'w' : 'g', 'Answer-length inflation', `${longAns.length} candidates average over the 800-char scored window`),
+    item(soft.length ? 'w' : 'g', 'Soft flags', `${soft.length} candidates with id-like literals or very long strings`),
+    item(errs.length ? 'w' : 'g', 'Crash / timeout rate', `${errs.length} candidates with over 20% errors`),
+  ].join('');
+
+  // finals
+  const names = ['naive-gemma', 'seed-gemma', 'best-gemma', 'naive-qwen'];
+  $('#final').innerHTML = finals.length ? `<table><tr><th>Contender</th><th>Train</th><th>Held-out</th><th>Evidence</th></tr>` +
+    names.map(n => `<tr><td>${n}</td><td>${pct(finSplit(n,'train'))}</td><td><b>${pct(finSplit(n,'heldout'))}</b></td>
+      <td>${pct((fin(n).find(c => c.split === 'heldout') || {metrics:{}}).metrics.evidence_recall)}</td></tr>`).join('') + '</table>'
+    : '<p class="muted">Runs after evolution finishes.</p>';
+
+  // candidates table
+  $('#cands').innerHTML = `<tr><th>#</th><th>When</th><th>Stage</th><th>Score</th><th>n</th><th>Evidence</th><th>Chars</th><th>LLM calls</th><th>s/q</th><th>Flags</th></tr>` +
+    candidates.slice().reverse().map(c => `<tr class="click" onclick="detail(${c.id})"><td>${c.id}</td><td>${c.created.slice(11,16)}</td>
+      <td>${c.stage}${c.split === 'heldout' ? ' (held-out)' : ''}</td><td><b>${pct(c.score)}</b></td><td>${c.n}</td>
+      <td>${pct(c.metrics.evidence_recall)}</td><td>${c.metrics.avg_answer_chars ?? ''}</td><td>${c.metrics.avg_llm_calls ?? ''}</td>
+      <td>${c.metrics.avg_seconds ?? ''}</td><td>${hard(c) ? '<span class="tag b">DQ</span>' : (c.flags.soft || []).length ? '<span class="tag w">soft</span>' : ''}</td></tr>`).join('');
+
+  loadQuestions(id);
+}
+
+async function detail(cid) {
+  const c = await j('/api/candidate/' + cid);
+  const diff = c.diff ? c.diff.split('\n').map(l => `<span class="${l.startsWith('+') ? 'add' : l.startsWith('-') ? 'del' : ''}">${esc(l)}</span>`).join('\n') : 'identical to seed';
+  $('#detail').hidden = false;
+  $('#detail').innerHTML = `<h2>Candidate ${cid} · ${c.stage} · ${pct(c.score)}</h2>
+    ${(c.flags.hard || []).length ? `<p><span class="tag b">DISQUALIFIED</span> ${c.flags.hard.map(esc).join('; ')}</p>` : ''}
+    <details open><summary>Diff vs seed</summary><pre>${diff}</pre></details>
+    <details><summary>Answers (${c.questions.length})</summary><table><tr><th>Q</th><th>Score</th><th>Facts</th><th>Evidence</th><th>Answer</th></tr>
+    ${c.questions.map(q => `<tr><td>${q.qid}</td><td>${pct(q.score)}</td><td>${q.facts_found}/${q.facts_total}</td><td>${q.evidence_retrieved}/${q.evidence_total}</td>
+      <td>${esc(q.error || q.answer).slice(0, 600)}</td></tr>`).join('')}</table></details>`;
+  $('#detail').scrollIntoView({ behavior: 'smooth' });
+}
+
+async function loadQuestions(id) {
+  const qs = await j('/api/questions/' + id);
+  $('#qs').innerHTML = qs.map(q => {
+    const scores = q.attempts.map(a => a.score); const solved = scores.filter(s => s === 1).length;
+    return `<details><summary><b>${q.qid}</b> <span class="tag ${q.gold.split === 'heldout' ? 'w' : 'g'}">${q.gold.split || ''}</span>
+      solved by ${solved}/${scores.length} attempts · ${esc(q.question).slice(0, 140)}…</summary>
+      <p><b>Question:</b> ${esc(q.question)}</p>
+      <p><b>Required facts:</b> ${(q.gold.key_facts || []).map(esc).join(' · ')}<br><b>Reference:</b> ${esc(q.gold.reference_answer)}</p>
+      <table><tr><th>Cand</th><th>Stage</th><th>Score</th><th>Evidence</th><th>Answer</th></tr>
+      ${q.attempts.slice(-12).reverse().map(a => `<tr><td>${a.candidate_id}</td><td>${a.stage}</td><td>${pct(a.score)}</td>
+        <td>${a.evidence_retrieved}/${a.evidence_total}</td><td>${esc(a.error || a.answer).slice(0, 400)}</td></tr>`).join('')}</table></details>`;
+  }).join('') || '<p class="muted">No answers yet.</p>';
+}
+init();
+</script>
+</body>
+</html>

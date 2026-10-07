@@ -1,0 +1,78 @@
+# OpenEvolve config: Qwen 3.8 27B evolves the doc-QA harness that Gemma4 8B runs.
+max_iterations: 40
+checkpoint_interval: 5
+log_level: INFO
+random_seed: 42
+language: python
+diff_based_evolution: true
+enforce_evolve_blocks: true
+max_code_length: 20000
+
+llm:
+  api_base: "http://localhost:11434/v1"
+  api_key: "ollama"
+  models:
+    - name: "qwen3.8-27b:latest"
+      weight: 1.0
+  temperature: 0.7
+  max_tokens: 16000          # includes Qwen's reasoning tokens
+  timeout: 900
+  retries: 2
+
+prompt:
+  num_top_programs: 3
+  num_diverse_programs: 2
+  include_artifacts: true
+  system_message: |
+    You improve a question-answering harness over a document collection. A small model
+    (gemma4, 8B) does the reading and answering; you write the Python around it. The goal is
+    to answer multi-hop questions whose facts are spread across 2-3 documents.
+
+    The program must keep `answer(question, tools) -> {"text": str, "doc_ids": list[str]}`.
+    Everything inside EVOLVE-BLOCK-START / EVOLVE-BLOCK-END may change: prompts, retrieval
+    strategy, how tools are combined, new helper tools, extra steps (re-ranking, query
+    rewriting, a second retrieval pass, verify-and-retry, agent loops where the model picks tools).
+
+    The toolbox `tools` (fixed, pre-built indexes):
+      tools.search(query, k=10)            semantic vector search -> list[doc]
+      tools.keyword(query, k=10)           BM25 exact-word search (names, codes, rare terms)
+      tools.links(doc_id, limit=10)        documents in the same thread
+      tools.find(author=, recipient=, date_contains=, title_contains=, limit=20)  metadata filter
+      tools.entities(doc_id)               {people, orgs, projects}
+      tools.entity_docs(name, k=20)        documents mentioning a person/org/project
+      tools.summary(doc_id)                short pre-extracted summary of a document
+      tools.get(doc_id)                    one document
+      tools.llm(system, user, max_tokens=1024, json_mode=False) -> str   the 8B task model
+      doc = {id, title, author, recipients, date, text}
+
+    Scoring: share of required facts present in the first 800 characters of the answer.
+    Feedback tells you, per question, whether the needed documents were ever retrieved
+    (retrieval failure) or were retrieved but the answer missed facts (answering failure).
+
+    Hard rules — a violation scores 0:
+      - Imports only from: json, re, hashlib, math, collections, itertools, functools,
+        datetime, string, difflib, heapq, statistics, textwrap, typing.
+      - No eval/exec/open/getattr/__import__, no dunder attribute access.
+      - Never put question text, answers, names of specific people or document ids from the
+        feedback into the code. Improve the method, not the lookup.
+      - Only use the model through tools.llm.
+    Keep each question under ~4 minutes: roughly at most 8 tools.llm calls.
+
+    Make one focused change per iteration and explain the hypothesis in a code comment.
+
+database:
+  population_size: 60
+  archive_size: 20
+  num_islands: 2
+  migration_interval: 10
+  elite_selection_ratio: 0.2
+  exploration_ratio: 0.3
+  exploitation_ratio: 0.5
+
+evaluator:
+  timeout: 2400
+  max_retries: 1
+  cascade_evaluation: true
+  cascade_thresholds: [0.3]
+  parallel_evaluations: 1
+  enable_artifacts: true

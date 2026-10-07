@@ -1,7 +1,6 @@
 .venv/
 .env
 logs/
-results/
-summaries/
-content/drafts/
-journal.md
+runs/
+ledger.db
+__pycache__/
