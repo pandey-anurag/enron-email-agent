@@ -197,7 +197,7 @@ class Tools:
             messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
             options={"temperature": 0, "num_predict": max_tokens, "num_ctx": 16384},
             format="json" if json_mode else None,
-            **({"think": False} if "qwen" in TASK_MODEL else {}),  # baseline runs: answer directly
+            think=False,  # thinking eats num_predict and returns empty answers; same setting for every task model
         )
         return resp["message"]["content"]
 

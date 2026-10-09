@@ -15,6 +15,7 @@ Env: LAB_RUN_ID, LAB_BENCH (set by lab/evolve/start.sh).
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -53,6 +54,8 @@ def run_sandboxed(program_path: str, bench: str, qs: list[dict], workers: int = 
     with tempfile.TemporaryDirectory(dir="/private/tmp") as tmp:
         qf, out = Path(tmp) / "q.json", Path(tmp) / "out.json"
         qf.write_text(json.dumps(qs))
+        # the sandbox cannot read lab/runs (finalize's best program lives there), so run a copy
+        program_path = shutil.copy(program_path, Path(tmp) / "program.py")
         cmd = ["sandbox-exec", "-f", str(LAB / "bin" / "eval.sb"),
                "-D", f"LAB={LAB}", "-D", f"REPO={REPO}", "-D", f"HOME={Path.home()}",
                str(PY), "-m", "lab.harness.run", program_path, bench, str(qf), str(out), "--workers", str(workers)]

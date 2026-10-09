@@ -2,7 +2,7 @@
 max_iterations: 40
 checkpoint_interval: 5
 log_level: INFO
-random_seed: 42
+random_seed: null          # a fixed seed reaches every LLM call: same parent + prompt -> identical child each iteration
 language: python
 diff_based_evolution: true
 enforce_evolve_blocks: true
@@ -12,10 +12,11 @@ llm:
   api_base: "http://localhost:11434/v1"
   api_key: "ollama"
   models:
-    - name: "qwen3.8-27b:latest"
+    - name: "qwen3.8-27b-32k"
       weight: 1.0
   temperature: 0.7
   max_tokens: 16000          # includes Qwen's reasoning tokens
+  reasoning_effort: "low"    # default thinking ran >11k tokens / 15 min per edit and never emitted a diff
   timeout: 900
   retries: 2
 
@@ -61,6 +62,7 @@ prompt:
     Make one focused change per iteration and explain the hypothesis in a code comment.
 
 database:
+  random_seed: 42            # parent/inspiration sampling stays reproducible
   population_size: 60
   archive_size: 20
   num_islands: 2
