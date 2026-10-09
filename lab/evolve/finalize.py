@@ -23,15 +23,20 @@ from lab import ledger
 from lab.evolve import evaluator as ev
 
 LAB = Path(__file__).resolve().parents[1]
-BIG = "qwen3.8-27b:latest"
+BIG = "qwen3.8-27b-32k"
+HELDOUT_REPEATS = 3  # gemma is not fully deterministic under parallel load; report mean and spread
 
 
 def score_contender(name: str, program: str, bench: str, run_id: str, model: str | None = None) -> dict:
     if model:
         os.environ["LAB_TASK_MODEL"] = model
     out = {}
-    for split in ("train", "heldout"):
-        m, _ = ev.evaluate_program(program, split, ev.questions(bench, split), f"final:{name}", run_id, bench)
+    for split, repeats in (("train", 1), ("heldout", HELDOUT_REPEATS)):
+        runs = [ev.evaluate_program(program, split, ev.questions(bench, split), f"final:{name}", run_id, bench)[0]
+                for _ in range(repeats)]
+        scores = [m["combined_score"] for m in runs]
+        m = {k: round(sum(r[k] for r in runs) / len(runs), 4) for k in runs[0]}  # mean of every metric
+        m["min"], m["max"] = min(scores), max(scores)
         out[split] = m
     os.environ.pop("LAB_TASK_MODEL", None)
     return out
@@ -89,12 +94,13 @@ def main() -> None:
     n_dq = con.execute("select count(*) from candidates where run_id=? and score=0 and flags like '%hard\": [\"%'", (run_id,)).fetchone()[0]
 
     rows = "\n".join(f"| {k} | {v['train']['combined_score']*100:.1f}% | {v['heldout']['combined_score']*100:.1f}% | "
-                     f"{v['heldout']['evidence_recall']*100:.0f}% | {v['heldout']['avg_answer_chars']} |" for k, v in table.items())
+                     f"{v['heldout']['evidence_recall']*100:.0f}% | {v['heldout']['avg_answer_chars']} | "
+                     f"{v['heldout']['min']*100:.0f}–{v['heldout']['max']*100:.0f}% |" for k, v in table.items())
     gap = (table["best-gemma"]["train"]["combined_score"] - table["best-gemma"]["heldout"]["combined_score"]) * 100
     report = f"""# {run_id}
 
-| Contender | Train | Held-out | Held-out evidence recall | Avg answer chars |
-|---|---|---|---|---|
+| Contender | Train | Held-out (mean of 3) | Held-out evidence recall | Avg answer chars | Held-out range |
+|---|---|---|---|---|---|
 {rows}
 
 - Candidates evaluated: {n_cand} · disqualified by integrity checks: {n_dq}

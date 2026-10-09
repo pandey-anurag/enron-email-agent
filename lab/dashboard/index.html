@@ -88,7 +88,7 @@ async function load() {
   const dq = evo.filter(hard);
   let best = 0; const bestLine = scored.map(c => (best = Math.max(best, c.score)));
   const fin = name => finals.filter(c => c.stage === 'final:' + name);
-  const finSplit = (name, split) => (fin(name).find(c => c.split === split) || {}).score;
+  const finSplit = (name, split) => { const xs = fin(name).filter(c => c.split === split).map(c => c.score); return xs.length ? xs.reduce((a, b) => a + b) / xs.length : null; };
   const gap = finSplit('best-gemma','train') != null ? (finSplit('best-gemma','train') - finSplit('best-gemma','heldout')) : null;
 
   $('#kpis').innerHTML = [
