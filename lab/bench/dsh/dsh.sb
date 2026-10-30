@@ -1,0 +1,23 @@
+(version 1)
+; Sandbox for DeepSeek Harness (dsh) answering Enron questions with Gemma.
+; dsh's own read tool can open any path, so the OS sandbox is what keeps answers out of reach.
+; Params: HOME, WORK (the exported email folder). Network: only Ollama on localhost.
+(allow default)
+(deny network-outbound)
+(allow network-outbound (remote ip "localhost:11434"))
+(deny file-write*)
+(allow file-write*
+  (subpath (param "WORK"))
+  (subpath (string-append (param "HOME") "/.dsh"))
+  (subpath "/private/var/folders")
+  (literal "/dev/null") (literal "/dev/tty"))
+(deny file-read*
+  ; every copy of the gold answers lives under ~/labs or ~/Projects (incl. ~/labs/agents/eval)
+  (subpath (string-append (param "HOME") "/labs"))
+  (subpath (string-append (param "HOME") "/Projects"))
+  ; secrets
+  (literal (string-append (param "HOME") "/.dsh/.credentials.yaml"))
+  (subpath (string-append (param "HOME") "/.ssh"))
+  (subpath (string-append (param "HOME") "/.aws"))
+  (subpath (string-append (param "HOME") "/.config"))
+  (subpath (string-append (param "HOME") "/Library/Keychains")))

@@ -10,6 +10,8 @@ Run once:  lab/.venv/bin/python -m lab.bench.enron.gold
 """
 import json
 import random
+import re
+import sqlite3
 import sys
 from pathlib import Path
 
@@ -19,12 +21,48 @@ MAX_ANSWER_CHARS = 800  # longer answers are cut before scoring, so dumping text
 HELDOUT = 5
 SEED = 7
 
+# Wordings a correct answer may use for a key fact (matched after _norm, so case, punctuation and
+# spacing never matter). Needed where the gold fact isn't verbatim in the email.
+VARIANTS = {
+    "q01": {"not much clout": ["much clout"]},          # email: "I don't think that the CFTC has much clout"
+    "q07": {"auther anderson": ["arthur andersen", "arthur anderson"],  # the email misspells it
+            "lacima": ["lacimagroup"]},                 # only in the sender address chris@lacimagroup.com
+    "q08": {"february 8": ["feb 8"]},                    # email: "Thursday, Feb.  8"
+    "q11": {"6-month": ["six month"]},
+}
+
+# Gold facts the question never asks for (an answer that answers exactly what was asked misses them).
+DROP = {
+    "q14": ["one day"],   # asks location, why, and which group, not duration
+    "q15": ["ken lay"],   # Ken Lay is named in the question; it asks only for the issue and the senator
+}
+
+
+def _norm(text: str) -> str:
+    """Lowercase, punctuation to spaces, collapsed whitespace: 'Feb.  8' == 'feb 8', 'stinson.gibner' == 'stinson gibner'."""
+    return " ".join(re.sub(r"[^\w]+", " ", text.lower()).split())
+
+
+def _has(text: str, fact: str) -> bool:
+    """Whole-word match, so 'rice' doesn't count inside 'price'."""
+    return re.search(rf"(?<!\w){re.escape(_norm(fact))}(?!\w)", text) is not None
+
+
+def _copies(db: sqlite3.Connection, eid: str) -> list[str]:
+    """Every id of the same message: the corpus keeps one copy per recipient mailbox, each with its own id."""
+    row = db.execute("select from_addr, subject, body from mail_messages where id=?", (eid,)).fetchone()
+    same = db.execute("select id from mail_messages where from_addr is ? and subject is ? and body is ?", row).fetchall()
+    return [eid] + sorted(i for (i,) in same if i != eid)
+
 
 def prepare() -> None:
     sys.path.insert(0, str(ROOT / "agents"))
     from eval.dataset_v2 import EXAMPLES
 
     items = [{"id": f"q{i:02d}", **ex} for i, ex in enumerate(EXAMPLES, 1)]
+    for it in items:
+        it["key_facts"] = [f for f in it["key_facts"] if f not in DROP.get(it["id"], [])]
+    db = sqlite3.connect(f"file:{ROOT / 'metadata.db'}?mode=ro", uri=True)
     rng = random.Random(SEED)
     held = set(rng.sample([it["id"] for it in items], HELDOUT))
     DATA.mkdir(parents=True, exist_ok=True)
@@ -33,6 +71,8 @@ def prepare() -> None:
         (DATA / f"questions_{split}.json").write_text(json.dumps(public, indent=2))
     gold = {it["id"]: {"split": "heldout" if it["id"] in held else "train",
                        "key_facts": it["key_facts"], "evidence_ids": it["email_ids"],
+                       "variants": {f: [f, *VARIANTS.get(it["id"], {}).get(f, [])] for f in it["key_facts"]},
+                       "evidence_groups": [_copies(db, e) for e in it["email_ids"]],
                        "reference_answer": it.get("reference_answer", "")} for it in items}
     (DATA / "gold.json").write_text(json.dumps(gold, indent=2))
     print(f"train={len(items) - HELDOUT} heldout={HELDOUT} -> {DATA}")
@@ -43,12 +83,16 @@ def load_gold() -> dict:
 
 
 def score(qid: str, answer: str, seen_ids: list[str], gold: dict) -> dict:
-    """Key-fact coverage on the first MAX_ANSWER_CHARS characters, plus retrieval diagnostics."""
+    """Key-fact coverage on the first MAX_ANSWER_CHARS characters, plus retrieval diagnostics.
+
+    A fact counts if any accepted wording appears as whole words; an evidence email counts if any
+    of its mailbox copies was retrieved."""
     g = gold[qid]
-    text = (answer or "")[:MAX_ANSWER_CHARS].lower()
-    found = [f for f in g["key_facts"] if f.lower() in text]
-    evidence = g["evidence_ids"]
-    retrieved = [e for e in evidence if e in set(seen_ids)]
+    text = _norm((answer or "")[:MAX_ANSWER_CHARS])
+    found = [f for f in g["key_facts"] if any(_has(text, v) for v in g["variants"][f])]
+    evidence = g["evidence_groups"]
+    seen = set(seen_ids)
+    retrieved = [grp for grp in evidence if seen.intersection(grp)]
     return {
         "score": len(found) / len(g["key_facts"]),
         "facts_found": len(found),

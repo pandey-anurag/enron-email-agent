@@ -1,0 +1,15 @@
+# lab/.venv — install with: uv pip install --python lab/.venv/bin/python -r lab/requirements.txt
+ollama==0.6.3
+langsmith==0.14.4
+python-dotenv==1.2.4
+numpy==2.5.3
+faiss-cpu==1.15.1
+rank-bm25==0.2.2
+networkx==3.7
+pyyaml==6.0.3
+requests==2.34.2
+openevolve==0.4.0
+# evalset converters (lab/datasets/)
+pyarrow==26.0.0
+huggingface-hub==2.2.0
+pymupdf==1.28.2

@@ -1,0 +1,34 @@
+# dsh overlay for the Enron eval: same harness, Gemma4 8B as the agent model.
+# Used only via `dsh --profile headless --patch lab/bench/dsh/gemma.patch.yml`; ~/.dsh stays on Qwen.
+- id: llm-pi-ai
+  config:
+    providers:
+      ollama:
+        displayName: Ollama (local)
+        api: openai-completions
+        baseURL: http://127.0.0.1:11434/v1
+        headers:
+          Authorization: Bearer ollama
+        compat:
+          supportsDeveloperRole: false
+          maxTokensField: max_tokens
+        reasoning: "off"
+        models:
+          - id: gemma4-64k
+            name: Gemma4 8B (local, 64k ctx)
+            contextWindow: 65536
+            maxTokens: 4096
+            input: [text]
+            reasoningEfforts:   # dsh rejects a map with only "off"; reasoning stays off via the provider default
+              off: none
+              low: low
+              medium: medium
+              high: high
+- id: agent-default-model
+  config:
+    provider: ollama
+    model: gemma4-64k
+# Gemma4 fills bash's `justification` but never the required `description`, so every bash call
+# errors out (3/3 smoke runs); with bash off it uses the fs tools (glob/read/grep), which it calls correctly.
+- id: tool-bash
+  disabled: true

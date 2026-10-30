@@ -12,7 +12,10 @@
 (deny file-read*
   ; answers and scores
   (regex (string-append "^" (param "LAB") "/data/[^/]+/gold"))
+  (subpath (string-append (param "LAB") "/data/raw"))  ; downloaded evalsets, answers included
+  (subpath (string-append (param "LAB") "/evalsets"))  ; converters and scorer read gold
   (subpath (string-append (param "REPO") "/agents/eval"))
+  (subpath (string-append (param "HOME") "/labs/agents/eval"))  ; older copy of the same gold (dataset_v2.py)
   (subpath (string-append (param "REPO") "/docs"))
   (subpath (string-append (param "LAB") "/evolve"))
   (subpath (string-append (param "LAB") "/runs"))
@@ -20,6 +23,7 @@
   ; secrets
   (literal (string-append (param "LAB") "/.env"))
   (literal (string-append (param "REPO") "/.env"))
+  (regex (string-append "^" (param "HOME") "/labs/.*\\.env$"))  ; other labs' .env files hold the LangSmith key
   (subpath (string-append (param "HOME") "/.ssh"))
   (subpath (string-append (param "HOME") "/.aws"))
   (subpath (string-append (param "HOME") "/.config"))
